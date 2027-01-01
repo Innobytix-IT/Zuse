@@ -300,7 +300,7 @@ FIN SI
 ## Mitwirken
 
 Dieses Projekt ist **Open-Source** und freut sich über jede Form der Unterstützung!
-Zuse v7.3.1 kommt mit einer **GPL v3** (siehe Lizenz-Datei).
+Zuse v7.3.1 steht unter der **GNU GPL v3 oder später** (GPL-3.0-or-later, siehe `LICENSE`).
 
 Wenn du dieses Projekt nutzt oder weiterentwickelst, freuen wir uns über eine namentliche Erwähnung in der README (*"Zuse von Innobytix-it.de"*), dies ist jedoch keine Pflicht.
 
@@ -614,7 +614,7 @@ FIN SI
 ## Contribute
 
 This project is **open-source** and we welcome any form of support!
-Zuse v7.3.1 is released under the **GPL v3** (see License file).
+Zuse v7.3.1 is released under the **GNU GPL v3 or later** (GPL-3.0-or-later, see `LICENSE`).
 
 If you use or extend this project, attribution in your README (*"Zuse by Innobytix-it.de"*) is appreciated, but not required.
 

@@ -21,6 +21,9 @@ Prüf- und Reparaturrelease. Alle Details, Messwerte und offenen Punkte: `PRUEFB
 - **Java-, C#- und JavaScript-Backend neu aufgebaut** mit eingebetteter Laufzeit: alle 15 Beispiele und 16 Sprachtests kompilieren und geben dasselbe aus wie `zuse run` (vorher Java 5/15; C# nie kompiliert; JS mit falscher Block-Sichtbarkeit und Zahlendarstellung)
 - Vererbung (`ELTERN.ERSTELLE`) und `new` bei Klassen in allen Backends korrigiert
 
+### Lizenz
+- Einheitlich **GPL-3.0-or-later** (wie im Repo-Hinweis): `LICENSE` enthält jetzt den vollständigen GPL-3-Text statt des MIT-Textes; `pyproject.toml` und die EXE-Angaben angepasst
+
 ### Werkzeuge
 - Sprachserver sendet wieder Fehlerdiagnosen an den Editor (pygls ≥ 2.0)
 - `sprach_tests/run_all.py` erkennt Laufzeitfehler in allen 8 Sprachen (vorher blieben drei Fehlschläge unbemerkt)
