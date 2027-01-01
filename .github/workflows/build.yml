@@ -1,6 +1,6 @@
 name: Build Zuse (Windows, Linux, macOS)
 
-# Manuell auslösen ODER automatisch bei einem neuen Version-Tag (z.B. v7.3)
+# Manuell auslösen ODER automatisch bei einem neuen Version-Tag (z.B. v7.3.1)
 on:
   workflow_dispatch:
   push:
@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write   # Erlaubt das Hochladen von Release-Assets
+  id-token: write   # Anmeldung bei Azure per OIDC fuer die Code-Signierung (ohne Passwort)
 
 jobs:
   build:
@@ -16,19 +17,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: windows-2025   # Signier-Action laeuft nur auf windows-2022/2025
             name: Windows
-            artifact: Zuse_v7.3_Windows.exe
-            dist_file: dist/Zuse_v7.3_Windows.exe
+            artifact: Zuse_v7.3.1_Windows.exe
+            dist_file: dist/Zuse_v7.3.1_Windows.exe
 
           - os: ubuntu-latest
             name: Linux
-            artifact: Zuse_v7.3_Linux
-            dist_file: dist/Zuse_v7.3_Linux
+            artifact: Zuse_v7.3.1_Linux
+            dist_file: dist/Zuse_v7.3.1_Linux
 
           - os: macos-latest
             name: macOS
-            artifact: Zuse_v7.3_macOS.zip
+            artifact: Zuse_v7.3.1_macOS.zip
             dist_file: dist/Zuse_macOS.zip
 
     runs-on: ${{ matrix.os }}
@@ -52,23 +53,35 @@ jobs:
       # ── 4. Python-Abhängigkeiten ────────────────────────────────────────────
       - name: Install Python dependencies
         run: pip install pillow pyinstaller
-        working-directory: "Zuse 7.3"
+        working-directory: "Zuse 7.3.1"
+
+      # ── 4b. Tests: ohne gruene Tests kein Build ─────────────────────────────
+      - name: Run tests
+        shell: bash
+        run: |
+          pip install pytest
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a python -m pytest -q
+          else
+            python -m pytest -q
+          fi
+        working-directory: "Zuse 7.3.1"
 
       # ── 5. Icon generieren ──────────────────────────────────────────────────
       - name: Generate Icon
         run: python create_icon.py
-        working-directory: "Zuse 7.3"
+        working-directory: "Zuse 7.3.1"
 
       # ── 6. PyInstaller Build ────────────────────────────────────────────────
       - name: Build with PyInstaller
         run: pyinstaller zuse.spec --clean --noconfirm
-        working-directory: "Zuse 7.3"
+        working-directory: "Zuse 7.3.1"
 
       # ── 7. macOS: .app Bundle als ZIP verpacken ─────────────────────────────
       - name: Package macOS app
         if: runner.os == 'macOS'
         run: |
-          cd "Zuse 7.3/dist"
+          cd "Zuse 7.3.1/dist"
           if [ -d "Zuse.app" ]; then
             zip -r Zuse_macOS.zip Zuse.app
           else
@@ -78,19 +91,50 @@ jobs:
       # ── 8. Linux/Windows: Datei umbenennen ──────────────────────────────────
       - name: Rename artifact (Windows)
         if: runner.os == 'Windows'
-        run: mv "Zuse 7.3/dist/Zuse.exe" "Zuse 7.3/dist/Zuse_v7.3_Windows.exe"
+        run: mv "Zuse 7.3.1/dist/Zuse.exe" "Zuse 7.3.1/dist/Zuse_v7.3.1_Windows.exe"
         shell: bash
+
+      # ── 8b. Windows-EXE signieren (Azure Artifact Signing) ──────────────────
+      # Nur aktiv, wenn die Repository-Variable ZUSE_SIGNIEREN = ja ist.
+      # Einrichtung: siehe "Zuse 7.3.1/SIGNIEREN.md".
+      - name: Azure-Anmeldung fuer die Signierung
+        if: runner.os == 'Windows' && vars.ZUSE_SIGNIEREN == 'ja'
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: EXE signieren
+        if: runner.os == 'Windows' && vars.ZUSE_SIGNIEREN == 'ja'
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.AZURE_CERTIFICATE_PROFILE }}
+          files: ${{ github.workspace }}\Zuse 7.3.1\dist\Zuse_v7.3.1_Windows.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Signatur pruefen
+        if: runner.os == 'Windows' && vars.ZUSE_SIGNIEREN == 'ja'
+        shell: pwsh
+        run: |
+          $sig = Get-AuthenticodeSignature "Zuse 7.3.1/dist/Zuse_v7.3.1_Windows.exe"
+          Write-Host "Status: $($sig.Status) - $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "Die EXE ist nicht gueltig signiert." }
 
       - name: Rename artifact (Linux)
         if: runner.os == 'Linux'
-        run: mv "Zuse 7.3/dist/Zuse" "Zuse 7.3/dist/Zuse_v7.3_Linux"
+        run: mv "Zuse 7.3.1/dist/Zuse" "Zuse 7.3.1/dist/Zuse_v7.3.1_Linux"
 
       # ── 9. Artifact speichern (immer, auch ohne Tag) ────────────────────────
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
-          path: "Zuse 7.3/${{ matrix.dist_file }}"
+          path: "Zuse 7.3.1/${{ matrix.dist_file }}"
           if-no-files-found: error
 
       # ── 10. Bei Tag-Push: direkt in GitHub Release hochladen ────────────────
@@ -98,4 +142,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: "Zuse 7.3/${{ matrix.dist_file }}"
+          files: "Zuse 7.3.1/${{ matrix.dist_file }}"
